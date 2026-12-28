@@ -13,6 +13,15 @@ interface CartRepositoryInterface
         ?string $sessionId = null
     ): ?Cart;
 
+    public function findActiveCartForUpdate(
+        ?Authenticatable $user = null,
+        ?string $sessionId = null
+    ): ?Cart;
+
+    public function findGuestCartForUpdate(
+        string $sessionId
+    ): ?Cart;
+
     public function createCart(
         ?Authenticatable $user = null,
         ?string $sessionId = null,
@@ -25,6 +34,11 @@ interface CartRepositoryInterface
     ): ?CartItem;
 
     public function findCartItemByVariant(
+        Cart $cart,
+        int $variantId
+    ): ?CartItem;
+
+    public function findCartItemByVariantForUpdate(
         Cart $cart,
         int $variantId
     ): ?CartItem;
@@ -47,8 +61,12 @@ interface CartRepositoryInterface
         Cart $cart
     ): int;
 
+    public function updateCartStatus(
+        Cart $cart,
+        string $status
+    ): Cart;
+
     public function loadCart(
         Cart $cart
     ): Cart;
 }
-

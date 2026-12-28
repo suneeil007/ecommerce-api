@@ -12,12 +12,17 @@ interface CheckoutRepositoryInterface
 
     public function findByUuid(string $uuid): ?Checkout;
 
-    public function getUserCheckout(User $user, string $uuid): ?Checkout;
+    public function getUserCheckout(
+        User $user,
+        string $uuid
+    ): ?Checkout;
 
     public function getUserCheckouts(User $user);
 
-    public function getActiveCart(User $user): ?Cart;
+    public function getActiveCart(
+        ?User $user,
+        ?string $sessionId
+    ): ?Cart;
 
     public function loadCheckout(Checkout $checkout): Checkout;
 }
-

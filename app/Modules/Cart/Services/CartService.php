@@ -20,16 +20,13 @@ class CartService
      * Get the active cart for an authenticated user
      * or a guest session.
      *
-     * If the cart does not exist, it will be created.
+     * Creates a cart if one does not exist.
      */
     public function getCart(
         ?Authenticatable $user = null,
         ?string $sessionId = null
     ): Cart {
-        $this->validateCartOwner(
-            $user,
-            $sessionId
-        );
+        $this->validateCartOwner($user, $sessionId);
 
         $cart = $this->cartRepository->findActiveCart(
             $user,
@@ -49,9 +46,6 @@ class CartService
 
     /**
      * Add a product variant to the cart.
-     *
-     * If the variant already exists in the cart,
-     * the quantity will be increased.
      */
     public function addItem(
         string $variantUuid,
@@ -65,28 +59,13 @@ class CartService
             $user,
             $sessionId
         ) {
-            $this->validateCartOwner(
-                $user,
-                $sessionId
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Validate quantity
-            |--------------------------------------------------------------------------
-            */
+            $this->validateCartOwner($user, $sessionId);
 
             if ($quantity < 1) {
                 throw new RuntimeException(
                     'Quantity must be at least 1.'
                 );
             }
-
-            /*
-            |--------------------------------------------------------------------------
-            | Find Variant
-            |--------------------------------------------------------------------------
-            */
 
             $variant = ProductVariant::query()
                 ->with('product')
@@ -100,12 +79,6 @@ class CartService
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Validate Product
-            |--------------------------------------------------------------------------
-            */
-
             if (
                 !$variant->product ||
                 !$variant->product->is_active
@@ -115,34 +88,16 @@ class CartService
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Get/Create Cart
-            |--------------------------------------------------------------------------
-            */
-
             $cart = $this->getCart(
                 $user,
                 $sessionId
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Find Existing Cart Item
-            |--------------------------------------------------------------------------
-            */
-
             $item = $this->cartRepository
                 ->findCartItemByVariant(
                     $cart,
-                    $variant->id
+                    (int) $variant->id
                 );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Calculate New Quantity
-            |--------------------------------------------------------------------------
-            */
 
             $existingQuantity = $item
                 ? (int) $item->quantity
@@ -150,54 +105,24 @@ class CartService
 
             $newQuantity = $existingQuantity + $quantity;
 
-            /*
-            |--------------------------------------------------------------------------
-            | Validate Stock
-            |--------------------------------------------------------------------------
-            */
-
             $this->validateStock(
                 $variant,
                 $newQuantity
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Get Current Price
-            |--------------------------------------------------------------------------
-            */
-
-            $unitPrice = $this->getVariantPrice(
-                $variant
-            );
-
-            $totalPrice = $unitPrice * $newQuantity;
-
-            /*
-            |--------------------------------------------------------------------------
-            | Update Existing Item
-            |--------------------------------------------------------------------------
-            */
+            $unitPrice = $this->getVariantPrice($variant);
 
             if ($item) {
-                $item = $this->cartRepository->updateCartItem(
+                $this->cartRepository->updateCartItem(
                     $item,
                     [
                         'quantity' => $newQuantity,
                         'unit_price' => $unitPrice,
-                        'total_price' => $totalPrice,
+                        'total_price' => $unitPrice * $newQuantity,
                     ]
                 );
-            }
-
-            /*
-            |--------------------------------------------------------------------------
-            | Create New Item
-            |--------------------------------------------------------------------------
-            */
-
-            else {
-                $item = $this->cartRepository->createCartItem(
+            } else {
+                $this->cartRepository->createCartItem(
                     $cart,
                     [
                         'product_id' => $variant->product_id,
@@ -208,12 +133,6 @@ class CartService
                     ]
                 );
             }
-
-            /*
-            |--------------------------------------------------------------------------
-            | Return Updated Cart
-            |--------------------------------------------------------------------------
-            */
 
             return $this->cartRepository->loadCart(
                 $cart->fresh()
@@ -236,16 +155,7 @@ class CartService
             $user,
             $sessionId
         ) {
-            $this->validateCartOwner(
-                $user,
-                $sessionId
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Validate Quantity
-            |--------------------------------------------------------------------------
-            */
+            $this->validateCartOwner($user, $sessionId);
 
             if ($quantity < 1) {
                 throw new RuntimeException(
@@ -253,22 +163,10 @@ class CartService
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Get Existing Cart
-            |--------------------------------------------------------------------------
-            */
-
             $cart = $this->getExistingCart(
                 $user,
                 $sessionId
             );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Find Cart Item
-            |--------------------------------------------------------------------------
-            */
 
             $item = $this->cartRepository->findCartItem(
                 $cart,
@@ -281,12 +179,6 @@ class CartService
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Load Variant
-            |--------------------------------------------------------------------------
-            */
-
             $item->load([
                 'product',
                 'productVariant',
@@ -294,23 +186,11 @@ class CartService
 
             $variant = $item->productVariant;
 
-            /*
-            |--------------------------------------------------------------------------
-            | Validate Variant
-            |--------------------------------------------------------------------------
-            */
-
             if (!$variant || !$variant->is_active) {
                 throw new RuntimeException(
                     'The selected product variant is unavailable.'
                 );
             }
-
-            /*
-            |--------------------------------------------------------------------------
-            | Validate Product
-            |--------------------------------------------------------------------------
-            */
 
             if (
                 !$variant->product ||
@@ -321,32 +201,12 @@ class CartService
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Validate Stock
-            |--------------------------------------------------------------------------
-            */
-
             $this->validateStock(
                 $variant,
                 $quantity
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Get Current Price
-            |--------------------------------------------------------------------------
-            */
-
-            $unitPrice = $this->getVariantPrice(
-                $variant
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Update Item
-            |--------------------------------------------------------------------------
-            */
+            $unitPrice = $this->getVariantPrice($variant);
 
             $this->cartRepository->updateCartItem(
                 $item,
@@ -356,12 +216,6 @@ class CartService
                     'total_price' => $unitPrice * $quantity,
                 ]
             );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Return Updated Cart
-            |--------------------------------------------------------------------------
-            */
 
             return $this->cartRepository->loadCart(
                 $cart->fresh()
@@ -382,27 +236,12 @@ class CartService
             $user,
             $sessionId
         ) {
-            $this->validateCartOwner(
-                $user,
-                $sessionId
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Get Existing Cart
-            |--------------------------------------------------------------------------
-            */
+            $this->validateCartOwner($user, $sessionId);
 
             $cart = $this->getExistingCart(
                 $user,
                 $sessionId
             );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Find Item
-            |--------------------------------------------------------------------------
-            */
 
             $item = $this->cartRepository->findCartItem(
                 $cart,
@@ -415,21 +254,7 @@ class CartService
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Delete Item
-            |--------------------------------------------------------------------------
-            */
-
-            $this->cartRepository->deleteCartItem(
-                $item
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Return Updated Cart
-            |--------------------------------------------------------------------------
-            */
+            $this->cartRepository->deleteCartItem($item);
 
             return $this->cartRepository->loadCart(
                 $cart->fresh()
@@ -448,37 +273,14 @@ class CartService
             $user,
             $sessionId
         ) {
-            $this->validateCartOwner(
-                $user,
-                $sessionId
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Get Existing Cart
-            |--------------------------------------------------------------------------
-            */
+            $this->validateCartOwner($user, $sessionId);
 
             $cart = $this->getExistingCart(
                 $user,
                 $sessionId
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Delete All Items
-            |--------------------------------------------------------------------------
-            */
-
-            $this->cartRepository->clearCart(
-                $cart
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Return Empty Cart
-            |--------------------------------------------------------------------------
-            */
+            $this->cartRepository->clearCart($cart);
 
             return $this->cartRepository->loadCart(
                 $cart->fresh()
@@ -487,19 +289,254 @@ class CartService
     }
 
     /**
+     * Merge a guest cart into an authenticated user's cart.
+     *
+     * Duplicate product variants have their quantities combined.
+     * The guest cart is marked as converted after successful merging.
+     */
+    public function mergeGuestCart(
+        Authenticatable $user,
+        string $sessionId
+    ): Cart {
+        return DB::transaction(function () use (
+            $user,
+            $sessionId
+        ) {
+            /*
+            |--------------------------------------------------------------------------
+            | Find Guest Cart
+            |--------------------------------------------------------------------------
+            */
+
+            $guestCart = $this->cartRepository
+                ->findGuestCartForUpdate($sessionId);
+
+            /*
+            |--------------------------------------------------------------------------
+            | Find Authenticated User Cart
+            |--------------------------------------------------------------------------
+            */
+
+            $userCart = $this->cartRepository
+                ->findActiveCartForUpdate($user);
+
+            /*
+            |--------------------------------------------------------------------------
+            | Create User Cart If Required
+            |--------------------------------------------------------------------------
+            */
+
+            if (!$userCart) {
+                $userCart = $this->cartRepository->createCart(
+                    user: $user,
+                    currency: $guestCart?->currency ?? 'NPR'
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | No Guest Cart Found
+            |--------------------------------------------------------------------------
+            */
+
+            if (!$guestCart) {
+                return $this->cartRepository->loadCart(
+                    $userCart->fresh()
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Prevent Merging Into The Same Cart
+            |--------------------------------------------------------------------------
+            */
+
+            if ($guestCart->id === $userCart->id) {
+                throw new RuntimeException(
+                    'Guest cart and authenticated cart cannot be the same.'
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Validate Currency
+            |--------------------------------------------------------------------------
+            */
+
+            if ($guestCart->currency !== $userCart->currency) {
+                throw new RuntimeException(
+                    'Guest cart currency does not match the authenticated cart currency.'
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Get Guest Cart Items
+            |--------------------------------------------------------------------------
+            */
+
+            $guestItems = $guestCart->items()
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($guestItems as $guestItem) {
+                $guestItem->load([
+                    'product',
+                    'productVariant.product',
+                ]);
+
+                $variant = $guestItem->productVariant;
+
+                /*
+                |--------------------------------------------------------------------------
+                | Validate Variant
+                |--------------------------------------------------------------------------
+                */
+
+                if (!$variant || !$variant->is_active) {
+                    throw new RuntimeException(
+                        'A product in your guest cart is no longer available.'
+                    );
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | Validate Product
+                |--------------------------------------------------------------------------
+                */
+
+                $product = $variant->product;
+
+                if (!$product || !$product->is_active) {
+                    throw new RuntimeException(
+                        'A product in your guest cart is inactive.'
+                    );
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | Validate Guest Quantity
+                |--------------------------------------------------------------------------
+                */
+
+                $guestQuantity = (int) $guestItem->quantity;
+
+                if ($guestQuantity < 1) {
+                    throw new RuntimeException(
+                        'A product in your guest cart has an invalid quantity.'
+                    );
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | Find Matching User Cart Item
+                |--------------------------------------------------------------------------
+                */
+
+                $userItem = $this->cartRepository
+                    ->findCartItemByVariantForUpdate(
+                        $userCart,
+                        (int) $variant->id
+                    );
+
+                $existingQuantity = $userItem
+                    ? (int) $userItem->quantity
+                    : 0;
+
+                $combinedQuantity = $existingQuantity + $guestQuantity;
+
+                /*
+                |--------------------------------------------------------------------------
+                | Validate Combined Stock
+                |--------------------------------------------------------------------------
+                */
+
+                $this->validateStock(
+                    $variant,
+                    $combinedQuantity
+                );
+
+                /*
+                |--------------------------------------------------------------------------
+                | Calculate Current Price
+                |--------------------------------------------------------------------------
+                */
+
+                $unitPrice = $this->getVariantPrice($variant);
+
+                /*
+                |--------------------------------------------------------------------------
+                | Merge Duplicate Variant
+                |--------------------------------------------------------------------------
+                */
+
+                if ($userItem) {
+                    $this->cartRepository->updateCartItem(
+                        $userItem,
+                        [
+                            'quantity' => $combinedQuantity,
+                            'unit_price' => $unitPrice,
+                            'total_price' => $unitPrice * $combinedQuantity,
+                        ]
+                    );
+
+                    $this->cartRepository->deleteCartItem(
+                        $guestItem
+                    );
+                } else {
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Transfer New Variant To User Cart
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $this->cartRepository->updateCartItem(
+                        $guestItem,
+                        [
+                            'cart_id' => $userCart->id,
+                            'product_id' => $variant->product_id,
+                            'product_variant_id' => $variant->id,
+                            'quantity' => $guestQuantity,
+                            'unit_price' => $unitPrice,
+                            'total_price' => $unitPrice * $guestQuantity,
+                        ]
+                    );
+                }
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Mark Guest Cart As Converted
+            |--------------------------------------------------------------------------
+            */
+
+            $this->cartRepository->updateCartStatus(
+                $guestCart,
+                'converted'
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Return Updated Authenticated Cart
+            |--------------------------------------------------------------------------
+            */
+
+            return $this->cartRepository->loadCart(
+                $userCart->fresh()
+            );
+        });
+    }
+
+    /**
      * Get an existing active cart.
      *
-     * Unlike getCart(), this method does not create
-     * a new cart when one does not exist.
+     * Does not create a new cart.
      */
     protected function getExistingCart(
         ?Authenticatable $user = null,
         ?string $sessionId = null
     ): Cart {
-        $this->validateCartOwner(
-            $user,
-            $sessionId
-        );
+        $this->validateCartOwner($user, $sessionId);
 
         $cart = $this->cartRepository->findActiveCart(
             $user,
@@ -516,8 +553,7 @@ class CartService
     }
 
     /**
-     * Validate that the cart belongs to either
-     * an authenticated user or a guest session.
+     * Validate cart ownership.
      */
     protected function validateCartOwner(
         ?Authenticatable $user = null,
@@ -528,12 +564,6 @@ class CartService
                 'Unable to identify the cart. Please authenticate or provide a cart session ID.'
             );
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Authenticated users should not use a guest session.
-        |--------------------------------------------------------------------------
-        */
 
         if ($user && $sessionId) {
             throw new RuntimeException(
@@ -559,7 +589,7 @@ class CartService
     }
 
     /**
-     * Get the current selling price.
+     * Get current selling price.
      *
      * Variant price has priority.
      * Product price is used as fallback.
@@ -583,4 +613,3 @@ class CartService
         );
     }
 }
-

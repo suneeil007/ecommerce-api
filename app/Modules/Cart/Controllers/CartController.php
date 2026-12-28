@@ -22,25 +22,13 @@ class CartController extends Controller
     ) {
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Get Cart
-    |--------------------------------------------------------------------------
-    |
-    | GET /api/cart
-    |
-    */
-
+    /**
+     * GET /api/cart
+     */
     public function index(Request $request): JsonResponse
     {
         try {
             $user = $this->getAuthenticatedUser($request);
-
-            /*
-            |--------------------------------------------------------------------------
-            | Authenticated User
-            |--------------------------------------------------------------------------
-            */
 
             if ($user) {
                 $cart = $this->cartService->getCart(
@@ -52,12 +40,6 @@ class CartController extends Controller
                     'Cart retrieved successfully.'
                 );
             }
-
-            /*
-            |--------------------------------------------------------------------------
-            | Guest User
-            |--------------------------------------------------------------------------
-            */
 
             $sessionId = $this->getOrCreateGuestSessionId(
                 $request
@@ -77,30 +59,16 @@ class CartController extends Controller
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Add Cart Item
-    |--------------------------------------------------------------------------
-    |
-    | POST /api/cart/items
-    |
-    */
-
+    /**
+     * POST /api/cart/items
+     */
     public function store(
         StoreCartItemRequest $request
     ): JsonResponse {
         try {
-            $user = $this->getAuthenticatedUser(
-                $request
-            );
+            $user = $this->getAuthenticatedUser($request);
 
             $sessionId = null;
-
-            /*
-            |--------------------------------------------------------------------------
-            | Guest Session
-            |--------------------------------------------------------------------------
-            */
 
             if (!$user) {
                 $sessionId = $this->getOrCreateGuestSessionId(
@@ -108,24 +76,12 @@ class CartController extends Controller
                 );
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Add Item
-            |--------------------------------------------------------------------------
-            */
-
             $cart = $this->cartService->addItem(
                 variantUuid: $request->validated('product_variant_id'),
                 quantity: (int) $request->validated('quantity'),
                 user: $user,
                 sessionId: $sessionId
             );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Response
-            |--------------------------------------------------------------------------
-            */
 
             return $this->cartResponse(
                 $cart,
@@ -138,37 +94,60 @@ class CartController extends Controller
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Update Cart Item
-    |--------------------------------------------------------------------------
-    |
-    | PUT /api/cart/items/{item}
-    | PATCH /api/cart/items/{item}
-    |
-    */
+    /**
+     * POST /api/cart/merge
+     *
+     * Requires Sanctum authentication.
+     */
+    public function merge(Request $request): JsonResponse
+    {
+        try {
+            $user = $this->getAuthenticatedUser($request);
 
+            if (!$user) {
+                return ApiResponse::error(
+                    'Unauthenticated.',
+                    401
+                );
+            }
+
+            $sessionId = $this->getGuestSessionId($request);
+
+            if (!$sessionId) {
+                return ApiResponse::error(
+                    'A valid guest cart session ID is required.',
+                    422
+                );
+            }
+
+            $cart = $this->cartService->mergeGuestCart(
+                user: $user,
+                sessionId: $sessionId
+            );
+
+            return ApiResponse::success(
+                new CartResource($cart),
+                'Guest cart merged successfully.'
+            );
+        } catch (Throwable $e) {
+            return $this->handleException($e);
+        }
+    }
+
+    /**
+     * PUT/PATCH /api/cart/items/{item}
+     */
     public function update(
         UpdateCartItemRequest $request,
         string $item
     ): JsonResponse {
         try {
-            $user = $this->getAuthenticatedUser(
-                $request
-            );
+            $user = $this->getAuthenticatedUser($request);
 
             $sessionId = null;
 
-            /*
-            |--------------------------------------------------------------------------
-            | Guest Session
-            |--------------------------------------------------------------------------
-            */
-
             if (!$user) {
-                $sessionId = $this->getGuestSessionId(
-                    $request
-                );
+                $sessionId = $this->getGuestSessionId($request);
 
                 if (!$sessionId) {
                     return ApiResponse::error(
@@ -178,24 +157,12 @@ class CartController extends Controller
                 }
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Update Item
-            |--------------------------------------------------------------------------
-            */
-
             $cart = $this->cartService->updateItem(
                 itemUuid: $item,
                 quantity: (int) $request->validated('quantity'),
                 user: $user,
                 sessionId: $sessionId
             );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Response
-            |--------------------------------------------------------------------------
-            */
 
             return $this->cartResponse(
                 $cart,
@@ -207,36 +174,20 @@ class CartController extends Controller
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Remove Cart Item
-    |--------------------------------------------------------------------------
-    |
-    | DELETE /api/cart/items/{item}
-    |
-    */
-
+    /**
+     * DELETE /api/cart/items/{item}
+     */
     public function destroy(
         Request $request,
         string $item
     ): JsonResponse {
         try {
-            $user = $this->getAuthenticatedUser(
-                $request
-            );
+            $user = $this->getAuthenticatedUser($request);
 
             $sessionId = null;
 
-            /*
-            |--------------------------------------------------------------------------
-            | Guest Session
-            |--------------------------------------------------------------------------
-            */
-
             if (!$user) {
-                $sessionId = $this->getGuestSessionId(
-                    $request
-                );
+                $sessionId = $this->getGuestSessionId($request);
 
                 if (!$sessionId) {
                     return ApiResponse::error(
@@ -246,23 +197,11 @@ class CartController extends Controller
                 }
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Remove Item
-            |--------------------------------------------------------------------------
-            */
-
             $cart = $this->cartService->removeItem(
                 itemUuid: $item,
                 user: $user,
                 sessionId: $sessionId
             );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Response
-            |--------------------------------------------------------------------------
-            */
 
             return $this->cartResponse(
                 $cart,
@@ -274,35 +213,18 @@ class CartController extends Controller
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Clear Cart
-    |--------------------------------------------------------------------------
-    |
-    | DELETE /api/cart
-    |
-    */
-
-    public function clear(
-        Request $request
-    ): JsonResponse {
+    /**
+     * DELETE /api/cart
+     */
+    public function clear(Request $request): JsonResponse
+    {
         try {
-            $user = $this->getAuthenticatedUser(
-                $request
-            );
+            $user = $this->getAuthenticatedUser($request);
 
             $sessionId = null;
 
-            /*
-            |--------------------------------------------------------------------------
-            | Guest Session
-            |--------------------------------------------------------------------------
-            */
-
             if (!$user) {
-                $sessionId = $this->getGuestSessionId(
-                    $request
-                );
+                $sessionId = $this->getGuestSessionId($request);
 
                 if (!$sessionId) {
                     return ApiResponse::error(
@@ -312,22 +234,10 @@ class CartController extends Controller
                 }
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Clear Cart
-            |--------------------------------------------------------------------------
-            */
-
             $cart = $this->cartService->clearCart(
                 user: $user,
                 sessionId: $sessionId
             );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Response
-            |--------------------------------------------------------------------------
-            */
 
             return $this->cartResponse(
                 $cart,
@@ -339,70 +249,37 @@ class CartController extends Controller
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Get Authenticated User
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Get authenticated Sanctum user.
+     */
     protected function getAuthenticatedUser(
         Request $request
     ): ?\Illuminate\Contracts\Auth\Authenticatable {
-        /*
-        |--------------------------------------------------------------------------
-        | Sanctum Authentication
-        |--------------------------------------------------------------------------
-        |
-        | This works even though the Cart routes are not protected
-        | by auth:sanctum middleware, allowing guest carts.
-        |
-        */
-
         return Auth::guard('sanctum')->user();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Get Existing Guest Session ID
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Get an existing guest session ID.
+     */
     protected function getGuestSessionId(
         Request $request
     ): ?string {
-        $sessionId = $request->header(
-            'X-Cart-Session'
-        );
+        $sessionId = $request->header('X-Cart-Session');
 
-        if (!$sessionId) {
-            return null;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Validate UUID
-        |--------------------------------------------------------------------------
-        */
-
-        if (!Str::isUuid($sessionId)) {
+        if (!$sessionId || !Str::isUuid($sessionId)) {
             return null;
         }
 
         return $sessionId;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Get/Create Guest Session ID
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Get or create a guest session ID.
+     */
     protected function getOrCreateGuestSessionId(
         Request $request
     ): string {
-        $sessionId = $this->getGuestSessionId(
-            $request
-        );
+        $sessionId = $this->getGuestSessionId($request);
 
         if ($sessionId) {
             return $sessionId;
@@ -411,12 +288,9 @@ class CartController extends Controller
         return (string) Str::uuid();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cart Response
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Build cart response.
+     */
     protected function cartResponse(
         $cart,
         string $message,
@@ -429,16 +303,6 @@ class CartController extends Controller
             $status
         );
 
-        /*
-        |--------------------------------------------------------------------------
-        | Return Guest Session ID
-        |--------------------------------------------------------------------------
-        |
-        | The frontend/Postman must save this value and send it
-        | back using X-Cart-Session on future guest requests.
-        |
-        */
-
         if ($sessionId) {
             $response->header(
                 'X-Cart-Session',
@@ -449,33 +313,18 @@ class CartController extends Controller
         return $response;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Exception Handler
-    |--------------------------------------------------------------------------
-    */
-
+    /**
+     * Handle cart exceptions.
+     */
     protected function handleException(
         Throwable $e
     ): JsonResponse {
-        /*
-        |--------------------------------------------------------------------------
-        | Business Logic Error
-        |--------------------------------------------------------------------------
-        */
-
         if ($e instanceof RuntimeException) {
             return ApiResponse::error(
                 $e->getMessage(),
                 400
             );
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Unexpected Error
-        |--------------------------------------------------------------------------
-        */
 
         report($e);
 
@@ -485,4 +334,3 @@ class CartController extends Controller
         );
     }
 }
-

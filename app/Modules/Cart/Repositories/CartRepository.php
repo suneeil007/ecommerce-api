@@ -16,28 +16,61 @@ class CartRepository implements CartRepositoryInterface
         ?Authenticatable $user = null,
         ?string $sessionId = null
     ): ?Cart {
-        $query = Cart::query()
-            ->active();
+        $query = Cart::query()->active();
 
         if ($user) {
             return $query
-                ->where(
-                    'user_id',
-                    $user->getAuthIdentifier()
-                )
+                ->where('user_id', $user->getAuthIdentifier())
                 ->first();
         }
 
         if ($sessionId) {
             return $query
-                ->where(
-                    'session_id',
-                    $sessionId
-                )
+                ->where('session_id', $sessionId)
                 ->first();
         }
 
         return null;
+    }
+
+    /**
+     * Find and lock an active cart for a user or guest.
+     */
+    public function findActiveCartForUpdate(
+        ?Authenticatable $user = null,
+        ?string $sessionId = null
+    ): ?Cart {
+        $query = Cart::query()
+            ->active()
+            ->lockForUpdate();
+
+        if ($user) {
+            return $query
+                ->where('user_id', $user->getAuthIdentifier())
+                ->first();
+        }
+
+        if ($sessionId) {
+            return $query
+                ->where('session_id', $sessionId)
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Find and lock an active guest cart.
+     */
+    public function findGuestCartForUpdate(
+        string $sessionId
+    ): ?Cart {
+        return Cart::query()
+            ->active()
+            ->whereNull('user_id')
+            ->where('session_id', $sessionId)
+            ->lockForUpdate()
+            ->first();
     }
 
     /**
@@ -76,10 +109,20 @@ class CartRepository implements CartRepositoryInterface
         int $variantId
     ): ?CartItem {
         return $cart->items()
-            ->where(
-                'product_variant_id',
-                $variantId
-            )
+            ->where('product_variant_id', $variantId)
+            ->first();
+    }
+
+    /**
+     * Find and lock a cart item by product variant ID.
+     */
+    public function findCartItemByVariantForUpdate(
+        Cart $cart,
+        int $variantId
+    ): ?CartItem {
+        return $cart->items()
+            ->where('product_variant_id', $variantId)
+            ->lockForUpdate()
             ->first();
     }
 
@@ -124,6 +167,20 @@ class CartRepository implements CartRepositoryInterface
     }
 
     /**
+     * Update cart status.
+     */
+    public function updateCartStatus(
+        Cart $cart,
+        string $status
+    ): Cart {
+        $cart->update([
+            'status' => $status,
+        ]);
+
+        return $cart->fresh();
+    }
+
+    /**
      * Load cart relationships required by the API.
      */
     public function loadCart(
@@ -135,4 +192,3 @@ class CartRepository implements CartRepositoryInterface
         ]);
     }
 }
-

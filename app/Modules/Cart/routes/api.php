@@ -8,9 +8,7 @@ use Illuminate\Support\Facades\Route;
 | Cart Module API Routes
 |--------------------------------------------------------------------------
 |
-| These routes support both:
-| - Authenticated users through Laravel Sanctum
-| - Guest users through X-Cart-Session
+| Supports authenticated and guest carts.
 |
 */
 
@@ -21,9 +19,6 @@ Route::prefix('cart')
         |--------------------------------------------------------------------------
         | Get Current Cart
         |--------------------------------------------------------------------------
-        |
-        | GET /api/cart
-        |
         */
 
         Route::get('/', [
@@ -33,11 +28,8 @@ Route::prefix('cart')
 
         /*
         |--------------------------------------------------------------------------
-        | Add Item
+        | Add Cart Item
         |--------------------------------------------------------------------------
-        |
-        | POST /api/cart/items
-        |
         */
 
         Route::post('/items', [
@@ -47,26 +39,25 @@ Route::prefix('cart')
 
         /*
         |--------------------------------------------------------------------------
-        | Update Item
+        | Merge Guest Cart Into Authenticated Cart
         |--------------------------------------------------------------------------
-        |
-        | PUT /api/cart/items/{item}
-        |
+        */
+
+        Route::post('/merge', [
+            CartController::class,
+            'merge',
+        ])->middleware('auth:sanctum');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Update Cart Item
+        |--------------------------------------------------------------------------
         */
 
         Route::put('/items/{item}', [
             CartController::class,
             'update',
         ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Update Item - PATCH
-        |--------------------------------------------------------------------------
-        |
-        | PATCH /api/cart/items/{item}
-        |
-        */
 
         Route::patch('/items/{item}', [
             CartController::class,
@@ -75,11 +66,8 @@ Route::prefix('cart')
 
         /*
         |--------------------------------------------------------------------------
-        | Remove Item
+        | Remove Cart Item
         |--------------------------------------------------------------------------
-        |
-        | DELETE /api/cart/items/{item}
-        |
         */
 
         Route::delete('/items/{item}', [
@@ -91,9 +79,6 @@ Route::prefix('cart')
         |--------------------------------------------------------------------------
         | Clear Cart
         |--------------------------------------------------------------------------
-        |
-        | DELETE /api/cart
-        |
         */
 
         Route::delete('/', [
@@ -101,4 +86,3 @@ Route::prefix('cart')
             'clear',
         ]);
     });
-

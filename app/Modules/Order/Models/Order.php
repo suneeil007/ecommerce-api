@@ -4,6 +4,7 @@ namespace App\Modules\Order\Models;
 
 use App\Models\User;
 use App\Modules\Cart\Models\Cart;
+use App\Modules\Checkout\Models\Checkout;
 use App\Modules\Location\Models\Province;
 use App\Modules\Location\Models\District;
 use App\Modules\Payment\Models\Payment;
@@ -18,13 +19,23 @@ use Illuminate\Support\Str;
 
 class Order extends Model
 {
+    protected $table = 'orders';
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fillable
+    |--------------------------------------------------------------------------
+    */
+
     protected $fillable = [
+
         // Identity
         'uuid',
 
-        // Customer / Cart
+        // Customer / Cart / Checkout
         'user_id',
         'cart_id',
+        'checkout_id',
 
         // Customer Information
         'customer_name',
@@ -61,6 +72,12 @@ class Order extends Model
         'placed_at',
     ];
 
+    /*
+    |--------------------------------------------------------------------------
+    | Casts
+    |--------------------------------------------------------------------------
+    */
+
     protected $casts = [
         'subtotal' => 'decimal:2',
         'discount_amount' => 'decimal:2',
@@ -84,6 +101,7 @@ class Order extends Model
     protected static function booted(): void
     {
         static::creating(function (Order $order) {
+
             if (empty($order->uuid)) {
                 $order->uuid = (string) Str::uuid();
             }
@@ -96,9 +114,10 @@ class Order extends Model
     |--------------------------------------------------------------------------
     */
 
-    public static function findByUuid(string $uuid): ?self
-    {
-        return self::query()
+    public static function findByUuid(
+        string $uuid
+    ): ?self {
+        return static::query()
             ->where('uuid', $uuid)
             ->first();
     }
@@ -111,44 +130,72 @@ class Order extends Model
 
     public function items(): HasMany
     {
-        return $this->hasMany(OrderItem::class, 'order_id');
+        return $this->hasMany(
+            OrderItem::class,
+            'order_id'
+        );
     }
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user_id');
+        return $this->belongsTo(
+            User::class,
+            'user_id'
+        );
     }
 
     public function cart(): BelongsTo
     {
-        return $this->belongsTo(Cart::class, 'cart_id');
+        return $this->belongsTo(
+            Cart::class,
+            'cart_id'
+        );
+    }
+
+    public function checkout(): BelongsTo
+    {
+        return $this->belongsTo(
+            Checkout::class,
+            'checkout_id'
+        );
     }
 
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class, 'order_id');
+        return $this->hasMany(
+            Payment::class,
+            'order_id'
+        );
     }
 
     public function province(): BelongsTo
     {
-        return $this->belongsTo(Province::class, 'province_id');
+        return $this->belongsTo(
+            Province::class,
+            'province_id'
+        );
     }
 
     public function districtRecord(): BelongsTo
     {
-        return $this->belongsTo(District::class, 'district_id');
+        return $this->belongsTo(
+            District::class,
+            'district_id'
+        );
     }
 
     public function statusHistories(): HasMany
     {
-        return $this->hasMany(OrderStatusHistory::class)
-            ->latest();
+        return $this->hasMany(
+            OrderStatusHistory::class
+        )->latest();
     }
 
     public function shipments(): HasMany
     {
-        return $this->hasMany(Shipment::class)
-            ->latest();
+        return $this->hasMany(
+            Shipment::class
+        )->latest();
     }
 
     /*
@@ -161,12 +208,19 @@ class Order extends Model
         Builder $query,
         int $userId
     ): Builder {
-        return $query->where('user_id', $userId);
+        return $query->where(
+            'user_id',
+            $userId
+        );
     }
 
-    public function scopePending(Builder $query): Builder
-    {
-        return $query->where('status', OrderStatus::PENDING);
+    public function scopePending(
+        Builder $query
+    ): Builder {
+        return $query->where(
+            'status',
+            OrderStatus::PENDING
+        );
     }
 
     /*

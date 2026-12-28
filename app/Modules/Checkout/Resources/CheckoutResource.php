@@ -9,6 +9,37 @@ class CheckoutResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $customer = null;
+
+        if ($this->relationLoaded('user') && $this->user) {
+            $customer = [
+                'type' => 'registered',
+                'id' => $this->user->id,
+                'name' => $this->user->name,
+                'email' => $this->user->email,
+            ];
+        } elseif ($this->relationLoaded('guestUser') && $this->guestUser) {
+            $guest = $this->guestUser;
+
+            $customer = [
+                'type' => 'guest',
+                'uuid' => $guest->uuid,
+                'name' => $guest->name,
+                'email' => $guest->email,
+                'phone' => $guest->phone,
+                'email_verified' => $guest->email_verified_at !== null,
+
+                'address' => [
+                    'province_id' => $guest->province_id,
+                    'province' => $guest->province,
+                    'district_id' => $guest->district_id,
+                    'district' => $guest->district,
+                    'city' => $guest->city,
+                    'address' => $guest->address,
+                ],
+            ];
+        }
+
         return [
             'uuid' => $this->uuid,
 
@@ -25,17 +56,8 @@ class CheckoutResource extends JsonResource
             ],
 
             'coupon_code' => $this->coupon_code,
-
             'notes' => $this->notes,
-
-            'customer' => $this->when(
-                $this->relationLoaded('user') && $this->user,
-                [
-                    'id' => $this->user->id,
-                    'name' => $this->user->name,
-                    'email' => $this->user->email,
-                ]
-            ),
+            'customer' => $customer,
 
             'cart' => $this->when(
                 $this->relationLoaded('cart') && $this->cart,
@@ -65,4 +87,3 @@ class CheckoutResource extends JsonResource
         ];
     }
 }
-

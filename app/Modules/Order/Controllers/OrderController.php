@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Modules\Order\Requests\StoreOrderRequest;
 use App\Modules\Order\Resources\OrderResource;
 use App\Modules\Order\Services\OrderService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,18 +24,18 @@ class OrderController
 
     /*
     |--------------------------------------------------------------------------
-    | Create Guest / Authenticated Order
+    | Create Guest / Authenticated Direct Order
     |--------------------------------------------------------------------------
     |
     | POST /api/orders
     |
-    | Supports guest and authenticated checkout.
-    |
     */
 
-    public function store(StoreOrderRequest $request): JsonResponse
-    {
+    public function store(
+        StoreOrderRequest $request
+    ): JsonResponse {
         try {
+
             /** @var User|null $user */
             $user = Auth::guard('sanctum')->user();
 
@@ -50,18 +51,24 @@ class OrderController
                 'Order created successfully.',
                 201
             );
+
         } catch (ValidationException $e) {
+
             return response()->json([
                 'success' => false,
                 'message' => 'The given data was invalid.',
                 'errors' => $e->errors(),
             ], 422);
+
         } catch (RuntimeException $e) {
+
             return ApiResponse::error(
                 $e->getMessage(),
                 400
             );
-        } catch (\Throwable $e) {
+
+        } catch (Throwable $e) {
+
             report($e);
 
             return ApiResponse::error(
@@ -84,6 +91,7 @@ class OrderController
         Request $request
     ): JsonResponse {
         try {
+
             /** @var User|null $user */
             $user = Auth::guard('sanctum')->user();
 
@@ -102,7 +110,9 @@ class OrderController
                 OrderResource::collection($orders),
                 'Orders retrieved successfully.'
             );
+
         } catch (Throwable $e) {
+
             report($e);
 
             return ApiResponse::error(
@@ -126,6 +136,7 @@ class OrderController
         string $uuid
     ): JsonResponse {
         try {
+
             /** @var User|null $user */
             $user = Auth::guard('sanctum')->user();
 
@@ -145,12 +156,16 @@ class OrderController
                 new OrderResource($order),
                 'Order retrieved successfully.'
             );
+
         } catch (RuntimeException $e) {
+
             return ApiResponse::error(
                 $e->getMessage(),
                 404
             );
+
         } catch (Throwable $e) {
+
             report($e);
 
             return ApiResponse::error(
@@ -162,10 +177,12 @@ class OrderController
 
     /*
     |--------------------------------------------------------------------------
-    | Create Order From Authenticated Checkout Session
+    | Create Order From Checkout
     |--------------------------------------------------------------------------
     |
     | POST /api/orders/from-checkout/{checkoutUuid}
+    |
+    | Supports guest and authenticated checkout.
     |
     */
 
@@ -174,32 +191,47 @@ class OrderController
         string $checkoutUuid
     ): JsonResponse {
         try {
+
             /** @var User|null $user */
             $user = Auth::guard('sanctum')->user();
-
-            if (!$user) {
-                return ApiResponse::error(
-                    'Unauthenticated.',
-                    401
-                );
-            }
 
             $order = $this->orderService->createFromCheckout(
                 $user,
                 $checkoutUuid
             );
 
+            $statusCode = $order->wasRecentlyCreated
+                ? 201
+                : 200;
+
             return ApiResponse::success(
                 new OrderResource($order),
-                'Order created from checkout successfully.',
-                201
+                $statusCode === 201
+                    ? 'Order created from checkout successfully.'
+                    : 'Existing order retrieved successfully.',
+                $statusCode
             );
-        } catch (RuntimeException $e) {
+
+        } catch (AuthorizationException $e) {
+
             return ApiResponse::error(
                 $e->getMessage(),
-                400
+                403
             );
+
+        } catch (RuntimeException $e) {
+
+            $statusCode = $e->getMessage() === 'Checkout not found.'
+                ? 404
+                : 400;
+
+            return ApiResponse::error(
+                $e->getMessage(),
+                $statusCode
+            );
+
         } catch (Throwable $e) {
+
             report($e);
 
             return ApiResponse::error(

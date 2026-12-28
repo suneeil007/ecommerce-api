@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Modules\Order\Controllers\OrderController;
@@ -13,19 +12,55 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('orders')->group(function () {
 
-    // Guest checkout
-    Route::post('/', [OrderController::class, 'store']);
+    /*
+    |--------------------------------------------------------------------------
+    | Direct Order Creation
+    |--------------------------------------------------------------------------
+    |
+    | POST /api/orders
+    |
+    | Guest and authenticated.
+    |
+    */
 
-    // Authenticated customer routes
+    Route::post(
+        '/',
+        [OrderController::class, 'store']
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | Checkout Conversion
+    |--------------------------------------------------------------------------
+    |
+    | POST /api/orders/from-checkout/{checkoutUuid}
+    |
+    | Guest and authenticated.
+    |
+    */
+
+    Route::post(
+        '/from-checkout/{checkoutUuid}',
+        [OrderController::class, 'storeFromCheckout']
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | Authenticated Customer Routes
+    |--------------------------------------------------------------------------
+    */
+
     Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/', [OrderController::class, 'index']);
 
-        Route::post(
-            '/from-checkout/{checkoutUuid}',
-            [OrderController::class, 'storeFromCheckout']
+        Route::get(
+            '/',
+            [OrderController::class, 'index']
         );
 
-        Route::get('/{uuid}', [OrderController::class, 'show']);
+        Route::get(
+            '/{uuid}',
+            [OrderController::class, 'show']
+        );
     });
 });
 
@@ -41,27 +76,54 @@ Route::prefix('admin')
         'role:super_admin,admin',
     ])
     ->group(function () {
-        
-        // View orders
-        Route::middleware('permission:orders.view')->group(function () {
-            Route::get('/orders', [AdminOrderController::class, 'index']);
 
-            Route::get('/orders/{uuid}', [AdminOrderController::class, 'show']);
+        /*
+        |--------------------------------------------------------------------------
+        | View Orders
+        |--------------------------------------------------------------------------
+        */
+
+        Route::middleware('permission:orders.view')->group(function () {
+
+            Route::get(
+                '/orders',
+                [AdminOrderController::class, 'index']
+            );
+
+            Route::get(
+                '/orders/{uuid}',
+                [AdminOrderController::class, 'show']
+            );
         });
 
-        // Update order status
+        /*
+        |--------------------------------------------------------------------------
+        | Update Order Status
+        |--------------------------------------------------------------------------
+        */
+
         Route::patch(
             '/orders/{uuid}/status',
             [AdminOrderController::class, 'updateStatus']
         )->middleware('permission:orders.update');
 
-        // Create shipment
+        /*
+        |--------------------------------------------------------------------------
+        | Create Shipment
+        |--------------------------------------------------------------------------
+        */
+
         Route::post(
             '/orders/{uuid}/shipments',
             [AdminOrderController::class, 'storeShipment']
         )->middleware('permission:orders.update');
 
-        // Add tracking event
+        /*
+        |--------------------------------------------------------------------------
+        | Add Tracking Event
+        |--------------------------------------------------------------------------
+        */
+
         Route::post(
             '/shipments/{uuid}/events',
             [AdminOrderController::class, 'storeShipmentEvent']

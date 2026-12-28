@@ -1,28 +1,30 @@
+
 <?php
 
 use App\Modules\Checkout\Controllers\CheckoutController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('checkout')
-    ->middleware('auth:sanctum')
-    ->group(function () {
+Route::prefix('checkout')->group(function () {
 
-        // Create checkout from active cart
-        Route::post('/', [
-            CheckoutController::class,
-            'store'
-        ]);
+    // Create checkout: registered customer OR guest customer
+    Route::post('/', [
+        CheckoutController::class,
+        'store'
+    ]);
 
-        // Get authenticated user's checkouts
+    // Authenticated customer routes
+    Route::middleware('auth:sanctum')->group(function () {
+
         Route::get('/', [
             CheckoutController::class,
             'index'
         ]);
 
-        // Get single checkout
         Route::get('/{uuid}', [
             CheckoutController::class,
             'show'
         ]);
+
     });
 
+});

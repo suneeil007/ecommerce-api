@@ -2,9 +2,11 @@
 
 namespace App\Modules\Checkout\Models;
 
+
 use App\Models\User;
 use App\Modules\Cart\Models\Cart;
 use App\Modules\Checkout\Enums\CheckoutStatus;
+use App\Modules\Profile\Models\CustomerAddress;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +19,8 @@ class Checkout extends Model
     protected $fillable = [
         'uuid',
         'user_id',
+        'guest_user_id',
+        'customer_address_id',
         'cart_id',
         'status',
         'currency',
@@ -71,6 +75,18 @@ class Checkout extends Model
     public function items(): HasMany
     {
         return $this->hasMany(CheckoutItem::class);
+    }
+
+    public function guestUser(): BelongsTo
+    {
+        return $this->belongsTo(GuestUser::class);
+    }
+    public function customerAddress(): BelongsTo
+    {
+        return $this->belongsTo(
+            CustomerAddress::class,
+            'customer_address_id'
+        );
     }
 }
 

@@ -10,6 +10,7 @@ use App\Modules\Checkout\Services\CheckoutService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -21,26 +22,31 @@ class CheckoutController
     }
 
     /**
-     * Create a checkout from the authenticated user's active cart.
+     * Create checkout for an authenticated customer or guest.
      */
     public function store(StoreCheckoutRequest $request): JsonResponse
     {
         try {
-            /** @var User $user */
+            /** @var User|null $user */
             $user = Auth::guard('sanctum')->user();
 
-            if (!$user) {
-                return ApiResponse::error(
-                    'Unauthenticated.',
-                    401
-                );
-            }
+            $sessionId = null;
 
-            $data = $request->validatedData();
+            if (!$user) {
+                $sessionId = $request->header('X-Cart-Session');
+
+                if (!$sessionId || !Str::isUuid($sessionId)) {
+                    return ApiResponse::error(
+                        'A valid X-Cart-Session header is required for guest checkout.',
+                        422
+                    );
+                }
+            }
 
             $checkout = $this->checkoutService->createFromCart(
                 $user,
-                $data['notes'] ?? null
+                $sessionId,
+                $request->validatedData()
             );
 
             return ApiResponse::success(
@@ -49,10 +55,7 @@ class CheckoutController
                 201
             );
         } catch (RuntimeException $e) {
-            return ApiResponse::error(
-                $e->getMessage(),
-                400
-            );
+            return ApiResponse::error($e->getMessage(), 400);
         } catch (Throwable $e) {
             report($e);
 
@@ -69,18 +72,14 @@ class CheckoutController
     public function index(Request $request): JsonResponse
     {
         try {
-            /** @var User $user */
+            /** @var User|null $user */
             $user = Auth::guard('sanctum')->user();
 
             if (!$user) {
-                return ApiResponse::error(
-                    'Unauthenticated.',
-                    401
-                );
+                return ApiResponse::error('Unauthenticated.', 401);
             }
 
-            $checkouts = $this->checkoutService
-                ->getUserCheckouts($user);
+            $checkouts = $this->checkoutService->getUserCheckouts($user);
 
             return ApiResponse::success(
                 CheckoutResource::collection($checkouts),
@@ -104,28 +103,24 @@ class CheckoutController
         string $uuid
     ): JsonResponse {
         try {
-            /** @var User $user */
+            /** @var User|null $user */
             $user = Auth::guard('sanctum')->user();
 
             if (!$user) {
-                return ApiResponse::error(
-                    'Unauthenticated.',
-                    401
-                );
+                return ApiResponse::error('Unauthenticated.', 401);
             }
 
-            $checkout = $this->checkoutService
-                ->getUserCheckout($user, $uuid);
+            $checkout = $this->checkoutService->getUserCheckout(
+                $user,
+                $uuid
+            );
 
             return ApiResponse::success(
                 new CheckoutResource($checkout),
                 'Checkout retrieved successfully.'
             );
         } catch (RuntimeException $e) {
-            return ApiResponse::error(
-                $e->getMessage(),
-                404
-            );
+            return ApiResponse::error($e->getMessage(), 404);
         } catch (Throwable $e) {
             report($e);
 
@@ -136,4 +131,3 @@ class CheckoutController
         }
     }
 }
-

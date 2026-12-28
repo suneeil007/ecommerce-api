@@ -27,6 +27,7 @@ class CheckoutRepository implements CheckoutRepositoryInterface
             ->where('user_id', $user->id)
             ->where('uuid', $uuid)
             ->with([
+                'user',
                 'items.product',
                 'items.productVariant',
             ])
@@ -42,24 +43,33 @@ class CheckoutRepository implements CheckoutRepositoryInterface
             ->get();
     }
 
-    public function getActiveCart(User $user): ?Cart
-    {
-        return Cart::query()
-            ->where('user_id', $user->id)
+    public function getActiveCart(
+        ?User $user,
+        ?string $sessionId
+    ): ?Cart {
+        $query = Cart::query()
             ->where('status', 'active')
             ->with([
                 'items.product',
                 'items.productVariant',
                 'items.productVariant.optionValues.productOption',
-            ])
-            ->latest('id')
-            ->first();
+            ]);
+
+        if ($user) {
+            $query->where('user_id', $user->id);
+        } else {
+            $query->where('session_id', $sessionId);
+        }
+
+        return $query->latest('id')->first();
     }
 
     public function loadCheckout(Checkout $checkout): Checkout
     {
         return $checkout->load([
             'user',
+            'guestUser',
+            'customerAddress',
             'cart',
             'items.product',
             'items.productVariant',
@@ -67,4 +77,3 @@ class CheckoutRepository implements CheckoutRepositoryInterface
         ]);
     }
 }
-
